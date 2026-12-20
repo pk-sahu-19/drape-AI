@@ -1,7 +1,7 @@
 :root{
   --ink:#5A4A3A;
   --ink-soft:#8C7A6A;
-  --ground:#FAF7F2;
+  --ground:#F3E9DD;
   --card:#FFFFFF;
   --line:#EDE0CC;
   --accent:#C9A227;
@@ -36,7 +36,7 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
 /* ---------- Header ---------- */
 header.top{
   padding:28px 0;
-  background:linear-gradient(135deg,#FFFFFF,#F5F0E8);
+  background:linear-gradient(135deg,#FFFFFF,#EEDCC8);
   border-bottom:1px solid var(--line);
   position:sticky;
   top:0;
