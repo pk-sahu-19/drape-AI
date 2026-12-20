@@ -3,9 +3,9 @@
 Pipeline:
 1. Decode the image and shrink it.
 2. MediaPipe Face Mesh finds the face landmarks.
-3. Sample small patches on the cheeks and forehead (skin only, no eyes/lips/hair).
-4. Convert the pixels to Lab, drop highlights and shadows, K-Means to find the dominant skin color.
-5. Match the color to the nearest of the 8 website shades and read the undertone from the Lab hue angle.
+3. Sample skin pixels across the face region (cheeks, forehead, jawline).
+4. Convert to Lab, drop highlights/shadows, take the median skin color.
+5. Match to the nearest of the 8 website shades and read undertone from Lab hue.
 
 The image is processed in memory only and is never saved.
 """
@@ -20,7 +20,7 @@ from fastapi.middleware.cors import CORSMiddleware
 app = FastAPI(title="Undertone API")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # fine for local development; restrict this when you deploy
+    allow_origins=["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -37,11 +37,16 @@ SHADES = [
     ("Deep", "#4A2C1B"),
 ]
 
-# Face Mesh landmark indices: forehead, both cheeks, nose bridge, nose tip.
-SKIN_POINTS = [10, 151, 425, 205, 426, 1, 98, 2, 45, 220]
-FACE_LEFT, FACE_RIGHT = 234, 454  # used to measure face width
+# MediaPipe Face Mesh 468-landmark indices: face contour + inner face skin points.
+FACE_OVAL = [
+    10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378,
+    400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21,
+    54, 103, 67, 109
+]
+SKIN_POINTS = [10, 151, 425, 205, 426, 1, 98, 2, 45, 220, 164, 383, 48, 306, 61, 291]
+FACE_LEFT, FACE_RIGHT = 234, 454
 
-# Lab hue angle thresholds (degrees). Heuristic: tune these with real photos.
+# Lab hue angle thresholds (degrees). Heuristic: tune with real photos.
 COOL_BELOW = 50.0
 WARM_ABOVE = 58.0
 
@@ -77,7 +82,7 @@ SHADE_LABS = [hex_to_lab(h) for _, h in SHADES]
 def sample_skin_pixels(image_bgr: np.ndarray, landmarks) -> np.ndarray:
     h, w = image_bgr.shape[:2]
     face_width = abs(landmarks[FACE_RIGHT].x - landmarks[FACE_LEFT].x) * w
-    radius = max(8, int(face_width * 0.08))
+    radius = max(10, int(face_width * 0.10))
 
     patches = []
     for idx in SKIN_POINTS:
@@ -101,7 +106,7 @@ def dominant_skin_lab(pixels_bgr: np.ndarray) -> np.ndarray:
     chroma = np.sqrt(lab[:, 1] ** 2 + lab[:, 2] ** 2)
     lab = lab[chroma > 6]
     if len(lab) < 20:
-        lab = pixels_bgr  # fall back to all sampled pixels
+        lab = pixels_bgr
     if len(lab) < 10:
         raise HTTPException(422, "Not enough clear skin visible. Try better lighting.")
     # Median is robust against outliers and gives stable results across photos.
@@ -109,8 +114,10 @@ def dominant_skin_lab(pixels_bgr: np.ndarray) -> np.ndarray:
 
 
 def read_undertone(lab: np.ndarray) -> str:
-    hue = math.degrees(math.atan2(lab[2], lab[1]))  # a = red-green, b = yellow-blue
-    if hue < COOL_BELOW:
+    hue = math.degrees(math.atan2(lab[2], lab[1]))
+    hue = hue % 360
+    # Skin hues: cool ~330-50 (pink/blue), warm ~50-90 (yellow/orange)
+    if hue < COOL_BELOW or hue > 330:
         return "cool"
     if hue > WARM_ABOVE:
         return "warm"
@@ -137,14 +144,23 @@ def analyze(file: UploadFile = File(...)):
         image = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
 
     rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-    with mp.solutions.face_mesh.FaceMesh(
-        static_image_mode=True, max_num_faces=1, min_detection_confidence=0.5
-    ) as mesh:
-        result = mesh.process(rgb)
-    if not result.multi_face_landmarks:
+
+    # Try multiple detection confidence thresholds to find a face.
+    face_found = False
+    landmarks = None
+    for conf in (0.5, 0.3, 0.2):
+        with mp.solutions.face_mesh.FaceMesh(
+            static_image_mode=True, max_num_faces=1, min_detection_confidence=conf
+        ) as mesh:
+            result = mesh.process(rgb)
+        if result.multi_face_landmarks:
+            landmarks = result.multi_face_landmarks[0].landmark
+            face_found = True
+            break
+
+    if not face_found:
         raise HTTPException(422, "No face found. Try a clear, front-facing photo in daylight.")
 
-    landmarks = result.multi_face_landmarks[0].landmark
     skin_lab = dominant_skin_lab(sample_skin_pixels(image, landmarks))
 
     distances = [float(np.linalg.norm(skin_lab - s)) for s in SHADE_LABS]
