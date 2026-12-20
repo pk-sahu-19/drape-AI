@@ -1,21 +1,21 @@
 :root{
-  --ink:#2B1B30;
-  --ink-soft:#6B5B7A;
-  --ground:#FBF8FF;
+  --ink:#5A4A3A;
+  --ink-soft:#8C7A6A;
+  --ground:#FAF7F2;
   --card:#FFFFFF;
-  --line:#EDE4F2;
-  --accent:#7C5CFF;
-  --accent-soft:#F3EBFF;
-  --rose:#C96B8E;
-  --rose-soft:#FBE7EC;
+  --line:#EDE0CC;
+  --accent:#C9A227;
+  --accent-soft:#FBF3E3;
+  --rose:#C98E6B;
+  --rose-soft:#FBECE3;
   --gold:#C9A227;
   --gold-soft:#FBF3E3;
-  --mint:#6FCF97;
-  --mint-soft:#E8F8EF;
+  --mint:#B8C8A8;
+  --mint-soft:#EEF3EA;
   --display:'Bodoni Moda','Didot','Bodoni 72',Georgia,serif;
   --body:'Hanken Grotesk','Avenir Next','Segoe UI',system-ui,sans-serif;
   --radius:20px;
-  --shadow:0 10px 40px -12px rgba(43,27,48,.14);
+  --shadow:0 10px 40px -12px rgba(90,74,58,.12);
 }
 
 *{box-sizing:border-box;margin:0;padding:0}
@@ -36,7 +36,7 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
 /* ---------- Header ---------- */
 header.top{
   padding:28px 0;
-  background:linear-gradient(135deg,#FFFFFF,#F6EEFF);
+  background:linear-gradient(135deg,#FFFFFF,#F5F0E8);
   border-bottom:1px solid var(--line);
   position:sticky;
   top:0;
