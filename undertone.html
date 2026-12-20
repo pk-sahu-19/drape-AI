@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DrapeAI: dresses matched to your skin tone</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,wght@0,500;0,700;1,500&family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><div class="brand">DrapeAI</div></header>
+
+  <section class="hero">
+    <h1>Take a selfie. See the colors and dresses that suit you.</h1>
+    <p class="lead">DrapeAI reads your skin shade and undertone from a photo, then shows you the best colors, the dress styles to try, and matching dresses. No choosing needed.</p>
+
+    <div class="sub">Shopping for</div>
+    <div class="chips" id="gender" role="group" aria-label="Shopping for"></div>
+
+    <div class="selfie">
+      <div class="row">
+        <button class="btn primary" id="camBtn" type="button">Take a selfie</button>
+        <button class="btn" id="uploadBtn" type="button">Upload a photo</button>
+      </div>
+      <input type="file" id="selfie" accept="image/*" hidden>
+      <div class="cam" id="cam" hidden>
+        <video id="camVideo" autoplay playsinline muted></video>
+        <div class="row">
+          <button class="btn primary" id="snapBtn" type="button">Capture</button>
+          <button class="btn" id="closeCam" type="button">Cancel</button>
+        </div>
+      </div>
+      <p id="selfieStatus" role="status"></p>
+      <p class="hint">Use daylight, face the window, and skip filters. Your photo goes only to your own server and isn't saved.</p>
+    </div>
+  </section>
+
+  <section class="section" id="result">
+    <h2>Your match</h2>
+    <div class="match"><i class="dot" id="matchDot"></i><span id="matchText"></span></div>
+    <p class="why" id="why"></p>
+
+    <h2 style="margin-top:56px">Colors that suit you</h2>
+    <div class="swatches" id="swatches"></div>
+    <p class="hint">Tap a color to see dresses in just that color. Tap again to see all.</p>
+
+    <div class="careful">
+      <h3>Wear with care</h3>
+      <p>These can wash you out near your face. Keep them lower down, or add a scarf or jewelry in one of your colors.</p>
+      <div class="mini" id="careful"></div>
+    </div>
+  </section>
+
+  <section class="section" id="types">
+    <h2 id="typesTitle">Dress styles to try</h2>
+    <p class="hint" id="typesHint">Skin tone decides your colors. Dress shape depends more on your body, so tell us yours if you like.</p>
+    <div class="chips" id="body" role="group" aria-label="Choose your body shape"></div>
+    <p class="bodynote" id="bodyNote"></p>
+    <div class="types" id="typeGrid"></div>
+
+    <h2 id="tipsTitle" style="margin-top:56px">Fabric, prints and jewelry</h2>
+    <div class="tips" id="tips"></div>
+  </section>
+
+  <section class="section" id="dresses">
+    <h2 id="gridTitle">Dresses for you</h2>
+    <div class="chips" id="filters" role="group" aria-label="Filter by occasion"></div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section class="section manual" id="manual">
+    <h2>Or choose your shade yourself</h2>
+    <div class="strip" id="strip" role="group" aria-label="Choose your skin shade"></div>
+    <p class="hint">Tap the shade closest to the skin on your face and neck, in daylight.</p>
+    <div class="sub">Your undertone</div>
+    <div class="seg" id="undertone" role="group" aria-label="Choose your undertone"></div>
+    <details>
+      <summary>Not sure?</summary>
+      <p>In daylight, look at the veins on your inner wrist. Greenish means warm, blue or purple means cool, and a mix means neutral. If gold jewelry suits you best you're likely warm, if silver does you're likely cool, and if both work you're likely neutral.</p>
+    </details>
+  </section>
+
+  <footer>
+    These suggestions are a starting point. Lighting, fabric and personal taste all matter, so wear what makes you feel good.
+  </footer>
+</div>
+
+<script src="dresses.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
