@@ -16,7 +16,6 @@ import mediapipe as mp
 import numpy as np
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from sklearn.cluster import KMeans
 
 app = FastAPI(title="Undertone API")
 app.add_middleware(
@@ -38,8 +37,8 @@ SHADES = [
     ("Deep", "#4A2C1B"),
 ]
 
-# Face Mesh landmark indices: cheeks, lower cheeks, forehead.
-SKIN_POINTS = [50, 280, 205, 425, 151]
+# Face Mesh landmark indices: forehead, both cheeks, nose bridge, nose tip.
+SKIN_POINTS = [10, 151, 425, 205, 426, 1, 98, 2, 45, 220]
 FACE_LEFT, FACE_RIGHT = 234, 454  # used to measure face width
 
 # Lab hue angle thresholds (degrees). Heuristic: tune these with real photos.
@@ -78,7 +77,7 @@ SHADE_LABS = [hex_to_lab(h) for _, h in SHADES]
 def sample_skin_pixels(image_bgr: np.ndarray, landmarks) -> np.ndarray:
     h, w = image_bgr.shape[:2]
     face_width = abs(landmarks[FACE_RIGHT].x - landmarks[FACE_LEFT].x) * w
-    radius = max(4, int(face_width * 0.04))
+    radius = max(8, int(face_width * 0.08))
 
     patches = []
     for idx in SKIN_POINTS:
@@ -96,13 +95,17 @@ def sample_skin_pixels(image_bgr: np.ndarray, landmarks) -> np.ndarray:
 def dominant_skin_lab(pixels_bgr: np.ndarray) -> np.ndarray:
     lab = bgr_to_lab(pixels_bgr)
     # Drop the brightest (shine) and darkest (shadow) pixels.
-    lo, hi = np.percentile(lab[:, 0], [10, 90])
+    lo, hi = np.percentile(lab[:, 0], [15, 85])
     lab = lab[(lab[:, 0] >= lo) & (lab[:, 0] <= hi)]
+    # Keep only pixels with real skin chroma (not gray background, not over-saturated).
+    chroma = np.sqrt(lab[:, 1] ** 2 + lab[:, 2] ** 2)
+    lab = lab[chroma > 6]
     if len(lab) < 20:
+        lab = pixels_bgr  # fall back to all sampled pixels
+    if len(lab) < 10:
         raise HTTPException(422, "Not enough clear skin visible. Try better lighting.")
-    km = KMeans(n_clusters=2, n_init=10, random_state=0).fit(lab)
-    largest = np.argmax(np.bincount(km.labels_))
-    return km.cluster_centers_[largest]
+    # Median is robust against outliers and gives stable results across photos.
+    return np.median(lab, axis=0)
 
 
 def read_undertone(lab: np.ndarray) -> str:
