@@ -32,7 +32,6 @@ const SUIT = {
   ]
 };
 
-/* Pant colors that pair well with each undertone (used for men's outfits) */
 const PANTS = {
   warm:   [['Khaki','#C3A57A'],['Olive','#6B6B3A'],['Chocolate brown','#5A3A2A'],['Cream','#EDE3CC']],
   cool:   [['Navy','#1F2A44'],['Charcoal','#3A3D45'],['Gray','#8A8F98'],['Black','#1A1A1A']],
@@ -86,7 +85,6 @@ const MEN_TYPES = {
   mkurta:{name:'Kurta',        bottom:'pyjama', label:'pyjama',   why:'Great for festivals and weddings. Rich colors really suit you.'}
 };
 const MEN_ORDER = ['shirt','polo','tee','mkurta'];
-
 const MEN_OUTFITS = [
   {name:'Formal shirt', top:'shirt',  kind:'trousers', occ:['Office','Wedding']},
   {name:'Oxford shirt', top:'shirt',  kind:'chinos',   occ:['Casual','Office']},
@@ -99,6 +97,8 @@ const MEN_OUTFITS = [
 
 /* ---------- State ---------- */
 const state = {gender:'women', shade:3, undertone:'warm', color:null, occasion:'All', body:'none', sampled:null, fromSelfie:false};
+let currentSlide = 1;
+const totalSlides = 6;
 const isMen = () => state.gender === 'men';
 
 /* ---------- Helpers ---------- */
@@ -135,7 +135,6 @@ function pickBottom(topHex, i, kind){
 function svgWrap(inner){
   return `<svg viewBox="0 0 120 204" role="img" aria-hidden="true">${inner}</svg>`;
 }
-
 function menPart(shape, c, d){
   const dots = ys => ys.map(y => `<circle cx="60" cy="${y}" r="1.8" fill="${d}"/>`).join('');
   switch(shape){
@@ -162,11 +161,9 @@ function menPart(shape, c, d){
   }
   return '';
 }
-
 function outfitSVG(topShape, topHex, botShape, botHex){
   return svgWrap(menPart(botShape, botHex, detail(botHex)) + menPart(topShape, topHex, detail(topHex)));
 }
-
 function dressSVG(shape, c){
   const d = detail(c);
   if (['shirt','polo','tee'].includes(shape)) return svgWrap(`<g transform="translate(0 43)">${menPart(shape, c, d)}</g>`);
@@ -206,6 +203,48 @@ function dressSVG(shape, c){
   }
   return svgWrap(body);
 }
+
+/* ---------- Slide Navigation ---------- */
+function updateSlides(){
+  document.querySelectorAll('.slide').forEach((s,i)=>{
+    s.classList.toggle('active', i+1 === currentSlide);
+  });
+  document.getElementById('prevBtn').disabled = currentSlide === 1;
+  document.getElementById('nextBtn').disabled = currentSlide === totalSlides;
+  document.getElementById('nextBtn').textContent = currentSlide === totalSlides ? 'Complete' : 'Next →';
+  document.querySelectorAll('.dot-indicator').forEach((d,i)=>{
+    d.classList.toggle('active', i+1 === currentSlide);
+  });
+  renderAll();
+}
+
+function goToSlide(n){
+  if (n < 1 || n > totalSlides) return;
+  currentSlide = n;
+  updateSlides();
+}
+
+function nextSlide(){
+  if (currentSlide < totalSlides) goToSlide(currentSlide + 1);
+}
+
+function prevSlide(){
+  if (currentSlide > 1) goToSlide(currentSlide - 1);
+}
+
+function buildDots(){
+  const container = document.getElementById('slideDots');
+  container.innerHTML = '';
+  for (let i = 1; i <= totalSlides; i++){
+    const d = document.createElement('div');
+    d.className = 'dot-indicator' + (i === 1 ? ' active' : '');
+    d.onclick = () => goToSlide(i);
+    container.appendChild(d);
+  }
+}
+
+document.getElementById('nextBtn').onclick = nextSlide;
+document.getElementById('prevBtn').onclick = prevSlide;
 
 /* ---------- Render ---------- */
 function renderGender(){
@@ -277,7 +316,7 @@ function renderPalette(){
     if (lum(c[1]) > 0.9) b.style.boxShadow = 'inset 0 0 0 1px rgba(0,0,0,.15)';
     b.textContent = c[0];
     b.setAttribute('aria-pressed', state.color === c[1]);
-    b.onclick = () => { state.color = state.color === c[1] ? null : c[1]; renderPalette(); renderTypes(); renderDresses(); };
+    b.onclick = () => { state.color = state.color === c[1] ? null : c[1]; renderPalette(); renderTypes(); renderDresses(); renderFinalSwatches(); };
     el.appendChild(b);
   });
   const list = CAREFUL[state.undertone].concat([['Close to your own shade', SHADES[state.shade].hex]]);
@@ -449,13 +488,28 @@ function renderDresses(){
   renderIdeas(pal);
 }
 
+function renderFinalSwatches(){
+  const el = document.getElementById('finalSwatches');
+  el.innerHTML = '';
+  palette().forEach(c=>{
+    const b = document.createElement('button');
+    b.className = 'sw';
+    b.style.background = c[1];
+    b.style.color = textOn(c[1]);
+    if (lum(c[1]) > 0.9) b.style.boxShadow = 'inset 0 0 0 1px rgba(0,0,0,.15)';
+    b.textContent = c[0];
+    b.style.pointerEvents = 'none';
+    el.appendChild(b);
+  });
+}
+
 function renderAll(){
   renderGender(); renderStrip(); renderUndertone(); renderMatch(); renderPalette();
   renderTitles(); renderBody(); renderTypes(); renderTips(); renderFilters(); renderDresses();
+  renderFinalSwatches();
 }
-renderAll();
 
-/* ---------- Selfie detection (needs the Python backend running) ---------- */
+/* ---------- Selfie detection ---------- */
 const API = 'http://localhost:8000';
 const selfieInput = document.getElementById('selfie');
 const selfieStatus = document.getElementById('selfieStatus');
@@ -484,7 +538,6 @@ async function analyze(file) {
     renderAll();
 
     selfieStatus.textContent = data.warning ? data.warning : 'Done! Your results are below.';
-    document.getElementById('result').scrollIntoView({behavior:'smooth'});
   } catch (err) {
     selfieStatus.textContent = err instanceof TypeError
       ? "Can't reach the detection server. Is it running on port 8000?"
@@ -523,3 +576,17 @@ document.getElementById('snapBtn').onclick = () => {
     if (blob) analyze(new File([blob], 'selfie.jpg', {type:'image/jpeg'}));
   }, 'image/jpeg', 0.92);
 };
+document.getElementById('restartBtn').onclick = () => {
+  state.gender = 'women';
+  state.shade = 3;
+  state.undertone = 'warm';
+  state.color = null;
+  state.sampled = null;
+  state.fromSelfie = false;
+  currentSlide = 1;
+  goToSlide(1);
+};
+
+/* ---------- Init ---------- */
+buildDots();
+updateSlides();
