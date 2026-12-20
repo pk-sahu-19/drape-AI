@@ -504,15 +504,29 @@ function renderFinalSwatches(){
 }
 
 function renderAll(){
-  renderGender(); renderStrip(); renderUndertone(); renderMatch(); renderPalette();
-  renderTitles(); renderBody(); renderTypes(); renderTips(); renderFilters(); renderDresses();
-  renderFinalSwatches();
+  if (currentSlide === 1) renderGender();
+  if (currentSlide === 2) { renderStrip(); renderUndertone(); }
+  if (currentSlide === 3) { renderMatch(); renderPalette(); }
+  if (currentSlide === 4) { renderTitles(); renderBody(); renderTypes(); renderTips(); }
+  if (currentSlide === 5) { renderFilters(); renderDresses(); }
+  if (currentSlide === 6) renderFinalSwatches();
 }
 
 /* ---------- Selfie detection ---------- */
 const API = 'http://localhost:8000';
 const selfieInput = document.getElementById('selfie');
 const selfieStatus = document.getElementById('selfieStatus');
+let analysisRunning = false;
+
+async function checkServer() {
+  try {
+    const res = await fetch(API + '/health', {method:'GET'});
+    return res.ok;
+  } catch (e) {
+    return false;
+  }
+}
+
 document.getElementById('uploadBtn').onclick = () => selfieInput.click();
 
 selfieInput.onchange = () => {
@@ -522,7 +536,21 @@ selfieInput.onchange = () => {
 };
 
 async function analyze(file) {
+  if (analysisRunning) return;
+  analysisRunning = true;
+
+  // Check server first
+  const serverOk = await checkServer();
+  if (!serverOk) {
+    selfieStatus.textContent = "Detection server isn't running. Start it with: python -m uvicorn main:app --port 8000";
+    analysisRunning = false;
+    return;
+  }
+
+  const prevStatus = selfieStatus.textContent;
   selfieStatus.textContent = 'Analyzing your photo...';
+  selfieStatus.style.color = '#8C7A6A';
+
   const body = new FormData();
   body.append('file', file);
   try {
@@ -538,10 +566,17 @@ async function analyze(file) {
     renderAll();
 
     selfieStatus.textContent = data.warning ? data.warning : 'Done! Your results are below.';
+    selfieStatus.style.color = '#5A4A3A';
+
+    // Auto-advance to results slide
+    setTimeout(() => goToSlide(3), 800);
   } catch (err) {
     selfieStatus.textContent = err instanceof TypeError
       ? "Can't reach the detection server. Is it running on port 8000?"
       : err.message;
+    selfieStatus.style.color = '#C98E6B';
+  } finally {
+    analysisRunning = false;
   }
 }
 
